@@ -1,0 +1,10 @@
+{
+  "mae": 19.838711869040974,
+  "rmse": 29.904469677092802,
+  "r2": 0.8704261454931372,
+  "train_rows": 15551,
+  "test_rows": 8730,
+  "test_start_date": "2019-05-26",
+  "test_end_date": "2020-06-30",
+  "target_definition": "Next available recorded AQI observation per city; not guaranteed to be the following calendar day."
+}

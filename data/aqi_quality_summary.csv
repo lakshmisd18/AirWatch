@@ -1,0 +1,10 @@
+Metric,Value
+Total records,29531
+Total cities,26
+Start date,2015-01-01
+End date,2020-07-01
+Missing AQI,4681
+AQI below zero,0
+AQI above 500,543
+Duplicate city-date records,0
+Flagged issue rows,5224

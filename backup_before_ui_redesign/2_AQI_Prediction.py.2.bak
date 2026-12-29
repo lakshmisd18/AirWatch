@@ -1,0 +1,36 @@
+from pathlib import Path
+import sys
+import pandas as pd
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from src.predictor import predict_city
+from src.health_advisor import get_advisory
+
+st.set_page_config(page_title="AQI Prediction", page_icon="🔮", layout="wide")
+st.title("🔮 AQI Prediction")
+st.warning("This is a historical-model estimate, not a real-time CPCB forecast. The model target is the next available recorded observation for each city; gaps may mean it is not the next calendar day.")
+data_file = ROOT / "data" / "city_day.csv"
+model_file = ROOT / "models" / "aqi_model.pkl"
+if not data_file.exists():
+    st.error("Missing data/city_day.csv"); st.stop()
+if not model_file.exists():
+    st.error("Model not found. Run these commands in the project terminal:\n\n`python src/data_processor.py`\n\n`python src/train_model.py`"); st.stop()
+cities = sorted(pd.read_csv(data_file, usecols=["City"])["City"].dropna().unique())
+city = st.selectbox("Select city", cities)
+if st.button("Predict AQI", type="primary"):
+    try:
+        result = predict_city(city)
+        x, y, z = st.columns(3)
+        x.metric("Latest recorded AQI", f"{result['latest_aqi']:.1f}" if result["latest_aqi"] is not None else "—")
+        y.metric("Model-estimated AQI", f"{result['predicted_aqi']:.1f}")
+        z.metric("Estimated category", result["category"])
+        st.write("Latest source record:", result["source_date"])
+        st.info(result["note"])
+        st.subheader("Health advisory")
+        advice = get_advisory(result["predicted_aqi"])
+        st.write(advice["general_advice"])
+        st.caption(advice["disclaimer"])
+    except Exception as exc:
+        st.error(f"Prediction failed: {exc}")

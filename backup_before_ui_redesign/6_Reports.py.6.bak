@@ -1,0 +1,55 @@
+from pathlib import Path
+import io
+import pandas as pd
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data" / "city_day.csv"
+st.set_page_config(page_title="Reports", page_icon="📄", layout="wide")
+st.title("📄 AQI Reports")
+if not DATA.exists():
+    st.error("Missing data/city_day.csv"); st.stop()
+df = pd.read_csv(DATA)
+df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+df["AQI"] = pd.to_numeric(df["AQI"], errors="coerce")
+df = df.dropna(subset=["City", "Date", "AQI"])
+cities = sorted(df["City"].unique())
+city = st.selectbox("Select city", cities)
+city_df = df[df["City"] == city].sort_values("Date")
+summary = pd.DataFrame([{
+    "City": city,
+    "Records": len(city_df),
+    "Start date": city_df["Date"].min().date(),
+    "End date": city_df["Date"].max().date(),
+    "Average AQI": round(city_df["AQI"].mean(), 2),
+    "Maximum AQI": round(city_df["AQI"].max(), 2),
+    "Minimum AQI": round(city_df["AQI"].min(), 2)
+}])
+st.subheader("Report summary")
+st.dataframe(summary, width="stretch", hide_index=True)
+st.download_button("Download report data (CSV)", city_df.to_csv(index=False).encode(), f"{city}_AQI_report.csv", "text/csv")
+try:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.lib.styles import getSampleStyleSheet
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4)
+    styles = getSampleStyleSheet()
+    story = [Paragraph(f"AirWatch AQI Report — {city}", styles["Title"]), Spacer(1, 16)]
+    story.append(Paragraph(f"Historical data coverage: {city_df['Date'].min():%d %b %Y} to {city_df['Date'].max():%d %b %Y}", styles["BodyText"]))
+    story.append(Spacer(1, 12))
+    table_data = [list(summary.columns)] + summary.astype(str).values.tolist()
+    table = Table(table_data)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (-1,0), colors.lightgrey),
+        ("GRID", (0,0), (-1,-1), 0.5, colors.grey),
+        ("PADDING", (0,0), (-1,-1), 6)
+    ]))
+    story.append(table)
+    story.append(Spacer(1, 12))
+    story.append(Paragraph("Note: This report summarizes the historical dataset and is not a live monitoring certificate.", styles["Italic"]))
+    doc.build(story)
+    st.download_button("Download PDF report", buffer.getvalue(), f"{city}_AirWatch_Report.pdf", "application/pdf")
+except ImportError:
+    st.info("Install reportlab to enable PDF reports: pip install reportlab")
